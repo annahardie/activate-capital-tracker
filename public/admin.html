@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Capital tracker — admin</title>
+<style>
+  html, body { margin:0; padding:0; background:#0B0F12; }
+  body { padding:24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; color:#E9E6DD; }
+  * { box-sizing: border-box; }
+  .serif { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif; }
+  .mono { font-family: 'SF Mono', 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; }
+  button { cursor: pointer; font-family: inherit; }
+  input { font-family: inherit; box-sizing:border-box; line-height:20px; height:38px; }
+  ::placeholder { color:#6B7478; }
+</style>
+</head>
+<body>
+
+<div id="admin-app" style="max-width:900px; margin:0 auto;"></div>
+
+<script>
+(function(){
+  const ACCENT = "#C9A24B";
+  const DANGER = "#C1594A";
+  const MUTED = "#8FA0A6";
+  const BORDER = "#2A3438";
+  const SURFACE = "#1A2227";
+  const SURFACE2 = "#212B31";
+  const TEXT = "#E9E6DD";
+
+  const app = document.getElementById('admin-app');
+  let teams = [];
+  let expandedTeamId = null;
+  let membersCache = {};
+
+  function escapeHtml(s){
+    return String(s==null? '' : s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function fmtMoney(n){
+    if(typeof n !== 'number') return '—';
+    try{ return new Intl.NumberFormat(undefined, { style:'currency', currency:'USD', maximumFractionDigits:0 }).format(n); }
+    catch(e){ return '$' + Math.round(n).toLocaleString(); }
+  }
+  function fmtDate(d){
+    if(!d) return '—';
+    return new Date(d).toLocaleDateString();
+  }
+
+  async function checkAdmin(){
+    try{
+      const res = await fetch('/api/admin/me', { credentials:'same-origin' });
+      if(res.ok){ renderDashboard(); } else { renderLogin(); }
+    }catch(e){ renderLogin(); }
+  }
+
+  function renderLogin(){
+    app.innerHTML = `
+      <div style="max-width:360px; margin:80px auto; text-align:center;">
+        <div class="serif" style="font-size:22px; font-weight:600; margin-bottom:6px;">Capital tracker — admin</div>
+        <div style="font-size:13px; color:${MUTED}; margin-bottom:20px;">For accelerator staff only. Founders should use the regular app.</div>
+        <form id="admin-login-form" style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:20px; text-align:left;">
+          <div id="admin-login-error" style="display:none; background:${DANGER}22; color:${DANGER}; border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:12px;"></div>
+          <label style="font-size:12px; color:${MUTED}; display:block; margin-bottom:4px;">Admin password</label>
+          <input id="admin-password" type="password" required style="width:100%; background:${SURFACE2}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px; font-size:13px; margin-bottom:16px;" />
+          <button type="submit" style="width:100%; background:${ACCENT}; border:none; color:#1A1405; border-radius:6px; padding:9px; font-size:13px; font-weight:600;">Sign in</button>
+        </form>
+      </div>
+    `;
+    document.getElementById('admin-login-form').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const errEl = document.getElementById('admin-login-error');
+      errEl.style.display = 'none';
+      const password = document.getElementById('admin-password').value;
+      try{
+        const res = await fetch('/api/admin/login', {
+          method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
+          body: JSON.stringify({ password })
+        });
+        const data = await res.json();
+        if(!res.ok){ errEl.textContent = data.error || 'Could not sign in.'; errEl.style.display='block'; return; }
+        renderDashboard();
+      }catch(err){
+        errEl.textContent = 'Could not reach the server.';
+        errEl.style.display = 'block';
+      }
+    });
+  }
+
+  async function loadTeams(){
+    const res = await fetch('/api/admin/teams', { credentials:'same-origin' });
+    if(!res.ok){ renderLogin(); return; }
+    const data = await res.json();
+    teams = data.teams;
+    renderDashboard();
+  }
+
+  async function loadMembers(teamId){
+    const res = await fetch('/api/admin/teams/' + teamId + '/members', { credentials:'same-origin' });
+    if(!res.ok) return [];
+    const data = await res.json();
+    membersCache[teamId] = data.members;
+    return data.members;
+  }
+
+  function renderDashboard(){
+    if(teams.length === 0 && Object.keys(membersCache).length === 0){
+      // first paint after login -- fetch teams then re-render
+      app.innerHTML = `<div style="text-align:center; padding:60px; color:${MUTED};">Loading teams…</div>`;
+      loadTeams();
+      return;
+    }
+
+    app.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <div>
+          <div class="serif" style="font-size:22px; font-weight:600;">Teams in this cohort</div>
+          <div style="font-size:13px; color:${MUTED}; margin-top:2px;">${teams.length} team${teams.length===1?'':'s'} signed up</div>
+        </div>
+        <button id="admin-logout-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:6px; padding:6px 14px; font-size:12.5px;">Log out</button>
+      </div>
+      <div id="teams-list"></div>
+    `;
+    document.getElementById('admin-logout-btn').addEventListener('click', async ()=>{
+      await fetch('/api/admin/logout', { method:'POST', credentials:'same-origin' });
+      renderLogin();
+    });
+
+    const listEl = document.getElementById('teams-list');
+    if(teams.length === 0){
+      listEl.innerHTML = `<div style="text-align:center; padding:48px; color:${MUTED}; border:1px dashed ${BORDER}; border-radius:10px;">No teams have signed up yet.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = teams.map(t=>{
+      const isOpen = expandedTeamId === t.id;
+      const members = membersCache[t.id] || [];
+      return `
+        <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; margin-bottom:10px; overflow:hidden;">
+          <div data-toggle-team="${t.id}" style="padding:14px 16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:11px; color:${MUTED};">${isOpen?'▾':'▸'}</span>
+                <span class="serif" style="font-size:15px; font-weight:600;">${escapeHtml(t.name)}</span>
+                <span style="font-size:11px; color:${MUTED}; border:1px solid ${BORDER}; padding:2px 8px; border-radius:10px;">${t.memberCount} member${t.memberCount===1?'':'s'}</span>
+              </div>
+              <div style="font-size:12px; color:${MUTED}; margin-top:4px;">
+                Invite code: <span class="mono" style="color:${ACCENT};">${escapeHtml(t.inviteCode)}</span>
+                 · ${t.sourceCount} source${t.sourceCount===1?'':'s'}
+                 · target ${fmtMoney(t.target)}
+                 · created ${fmtDate(t.createdAt)}
+              </div>
+            </div>
+          </div>
+          <div style="display:${isOpen?'block':'none'}; padding:0 16px 14px; border-top:1px solid ${BORDER}; padding-top:12px;">
+            <div id="members-${t.id}" style="font-size:12.5px; color:${MUTED}; margin-bottom:10px;">Loading members…</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button data-reset-team="${t.id}" style="background:transparent; border:1px solid ${BORDER}; color:${ACCENT}; border-radius:6px; padding:5px 12px; font-size:12px;">Reset team's data</button>
+              <button data-delete-team="${t.id}" style="background:transparent; border:1px solid ${DANGER}; color:${DANGER}; border-radius:6px; padding:5px 12px; font-size:12px;">Delete team entirely</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-toggle-team]').forEach(el=>{
+      el.addEventListener('click', async ()=>{
+        const id = parseInt(el.getAttribute('data-toggle-team'), 10);
+        expandedTeamId = (expandedTeamId === id) ? null : id;
+        renderDashboard();
+        if(expandedTeamId === id && !membersCache[id]){
+          const members = await loadMembers(id);
+          renderMembers(id, members);
+        } else if(expandedTeamId === id){
+          renderMembers(id, membersCache[id]);
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-reset-team]').forEach(btn=>{
+      btn.addEventListener('click', async (e)=>{
+        e.stopPropagation();
+        const id = btn.getAttribute('data-reset-team');
+        const team = teams.find(t=>String(t.id)===String(id));
+        if(!window.confirm(`Reset all sources and the raise target for "${team.name}"? Their login accounts stay intact. This can't be undone.`)) return;
+        await fetch('/api/admin/teams/' + id + '/reset-data', { method:'POST', credentials:'same-origin' });
+        await loadTeams();
+      });
+    });
+
+    listEl.querySelectorAll('[data-delete-team]').forEach(btn=>{
+      btn.addEventListener('click', async (e)=>{
+        e.stopPropagation();
+        const id = btn.getAttribute('data-delete-team');
+        const team = teams.find(t=>String(t.id)===String(id));
+        if(!window.confirm(`Delete "${team.name}" completely -- their tracker data AND every teammate's login? This can't be undone.`)) return;
+        await fetch('/api/admin/teams/' + id, { method:'DELETE', credentials:'same-origin' });
+        expandedTeamId = null;
+        await loadTeams();
+      });
+    });
+
+    if(expandedTeamId && membersCache[expandedTeamId]){
+      renderMembers(expandedTeamId, membersCache[expandedTeamId]);
+    }
+  }
+
+  function renderMembers(teamId, members){
+    const el = document.getElementById('members-' + teamId);
+    if(!el) return;
+    if(!members || members.length === 0){
+      el.innerHTML = 'No members.';
+      return;
+    }
+    el.innerHTML = members.map(m => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid ${BORDER};">
+        <div>${escapeHtml(m.name)} <span style="color:${MUTED};">— ${escapeHtml(m.email)}</span></div>
+        <button data-remove-user="${m.id}" data-team="${teamId}" style="background:transparent; border:1px solid ${BORDER}; color:${DANGER}; border-radius:6px; padding:3px 10px; font-size:11.5px;">Remove</button>
+      </div>
+    `).join('');
+    el.querySelectorAll('[data-remove-user]').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const userId = btn.getAttribute('data-remove-user');
+        const teamId2 = btn.getAttribute('data-team');
+        if(!window.confirm("Remove this person's login? Their team's tracker data is unaffected.")) return;
+        await fetch('/api/admin/users/' + userId, { method:'DELETE', credentials:'same-origin' });
+        delete membersCache[teamId2];
+        await loadTeams();
+        expandedTeamId = parseInt(teamId2, 10);
+        const members2 = await loadMembers(teamId2);
+        renderDashboard();
+        renderMembers(teamId2, members2);
+      });
+    });
+  }
+
+  checkAdmin();
+})();
+</script>
+</body>
+</html>

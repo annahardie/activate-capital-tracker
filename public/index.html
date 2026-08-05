@@ -4,6 +4,1273 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Capital tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  html, body { margin:0; padding:0; background:#0B0F12; }
+  body { padding:24px; }
+
+  #fr-app { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; color: #E9E6DD; }
+  #fr-app * { box-sizing: border-box; }
+  #fr-app .serif { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif; }
+  #fr-app .mono { font-family: 'SF Mono', 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; }
+  #fr-app button { cursor: pointer; }
+  #fr-app input, #fr-app select, #fr-app textarea { font-family: inherit; }
+  #fr-app ::placeholder { color: #6B7478; }
+
+  #auth-screen * { box-sizing: border-box; }
+  #auth-screen input {
+    font-family: inherit;
+    line-height: 20px;
+    height: 38px;
+    display: block;
+  }
+  #auth-screen ::placeholder { color: #6B7478; }
+
+
+</style>
+</head>
+<body>
+<div id="auth-screen" style="display:none; max-width:400px; margin:60px auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; color:#E9E6DD;">
+  <div style="text-align:center; margin-bottom:20px;">
+    <div style="font-family: Georgia, 'Iowan Old Style', serif; font-size:22px; font-weight:600;">Capital tracker</div>
+    <div style="font-size:13px; color:#8FA0A6; margin-top:4px;">One tracker per startup team. Your team's data is never visible to other teams.</div>
+  </div>
+
+  <div style="display:flex; gap:6px; margin-bottom:16px;">
+    <button type="button" id="tab-login" style="flex:1; background:#1A2227; border:1px solid #C9A24B; color:#C9A24B; border-radius:20px; padding:6px 0; font-size:12.5px;">Sign in</button>
+    <button type="button" id="tab-create" style="flex:1; background:transparent; border:1px solid #2A3438; color:#8FA0A6; border-radius:20px; padding:6px 0; font-size:12.5px;">Create a team</button>
+    <button type="button" id="tab-join" style="flex:1; background:transparent; border:1px solid #2A3438; color:#8FA0A6; border-radius:20px; padding:6px 0; font-size:12.5px;">Join a team</button>
+  </div>
+
+  <form id="login-form" style="background:#1A2227; border:1px solid #2A3438; border-radius:10px; padding:20px;">
+    <div id="login-error" style="display:none; background:#C1594A22; color:#C1594A; border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:12px;"></div>
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Email</label>
+    <input id="login-email" type="email" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Password</label>
+    <input id="login-password" type="password" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:16px;" />
+    <button type="submit" style="width:100%; background:#C9A24B; border:none; color:#1A1405; border-radius:6px; padding:9px; font-size:13px; font-weight:600; cursor:pointer;">Sign in</button>
+  </form>
+
+  <form id="create-team-form" style="display:none; background:#1A2227; border:1px solid #2A3438; border-radius:10px; padding:20px;">
+    <div id="create-team-error" style="display:none; background:#C1594A22; color:#C1594A; border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:12px;"></div>
+    <div style="font-size:12px; color:#8FA0A6; margin-bottom:12px;">Use this if you're the first person from your startup setting this up. You'll get an invite code afterward to share with your cofounders.</div>
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Startup / team name</label>
+    <input id="create-team-name" type="text" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Your name</label>
+    <input id="create-name" type="text" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Email</label>
+    <input id="create-email" type="email" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Password (min. 8 characters)</label>
+    <input id="create-password" type="password" required minlength="8" style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Accelerator access code</label>
+    <input id="create-access-code" type="text" style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:16px;" />
+    <button type="submit" style="width:100%; background:#C9A24B; border:none; color:#1A1405; border-radius:6px; padding:9px; font-size:13px; font-weight:600; cursor:pointer;">Create our team</button>
+  </form>
+
+  <form id="join-team-form" style="display:none; background:#1A2227; border:1px solid #2A3438; border-radius:10px; padding:20px;">
+    <div id="join-team-error" style="display:none; background:#C1594A22; color:#C1594A; border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:12px;"></div>
+    <div style="font-size:12px; color:#8FA0A6; margin-bottom:12px;">Use this if a cofounder already set up your team's tracker. Ask them for your team's invite code.</div>
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Team invite code</label>
+    <input id="join-invite-code" type="text" required placeholder="e.g. K7QX-2M4P" style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Your name</label>
+    <input id="join-name" type="text" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Email</label>
+    <input id="join-email" type="email" required style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:12px;" />
+    <label style="font-size:12px; color:#8FA0A6; display:block; margin-bottom:4px;">Password (min. 8 characters)</label>
+    <input id="join-password" type="password" required minlength="8" style="width:100%; background:#212B31; border:1px solid #2A3438; color:#E9E6DD; border-radius:6px; padding:8px; font-size:13px; margin-bottom:16px;" />
+    <button type="submit" style="width:100%; background:#C9A24B; border:none; color:#1A1405; border-radius:6px; padding:9px; font-size:13px; font-weight:600; cursor:pointer;">Join our team</button>
+  </form>
+
+  <div id="team-created-banner" style="display:none; background:#1A2227; border:1px solid #C9A24B; border-radius:10px; padding:18px; margin-top:14px; text-align:center;">
+    <div style="font-size:13px; color:#E9E6DD; margin-bottom:8px;">Your team's invite code:</div>
+    <div class="mono" style="font-size:20px; font-weight:600; color:#C9A24B; letter-spacing:1px;" id="team-created-code"></div>
+    <div style="font-size:11.5px; color:#8FA0A6; margin-top:8px;">Share this with your cofounders so they can join. You can also find it later in the app.</div>
+  </div>
+</div>
+</head>
+<body>
+<div id="fr-app" style="display:none; background:#12181C; border-radius:14px; padding:28px; min-height:200px;">
+  <div id="fr-header"></div>
+  <div id="fr-stats"></div>
+  <div id="fr-toolbar"></div>
+  <div id="fr-list"></div>
+  <div id="fr-modal-root"></div>
+</div>
+<script>
+
+
+(function(){
+  const ROOT = document.getElementById('fr-app');
+  const ACCENT = "#C9A24B";
+  const SAGE = "#5C8374";
+  const DANGER = "#C1594A";
+  const MUTED = "#8FA0A6";
+  const BORDER = "#2A3438";
+  const SURFACE = "#1A2227";
+  const SURFACE2 = "#212B31";
+  const TEXT = "#E9E6DD";
+
+  const SOURCE_TYPES = ["Venture Capital","Angel Investor","Government Grant","Private Foundation Grant","Philanthropy / Donation","Corporate / Strategic VC","Accelerator / Incubator","Pitch Competition","Crowdfunding","Venture Debt","Friends & Family","Other"];
+  const CAPITAL_TYPES = ["Non-Dilutive","Dilutive","Convertible (SAFE/Note)","Debt","Gift / Donation"];
+  const STATUSES = ["Not Yet Started","Researching","In Progress / Drafting","Submitted / Pending Review","Diligence / Interviewing","Secured / Awarded","Declined / Not Selected","Withdrawn"];
+  const PIPELINE_STATUSES = STATUSES.slice(0,6);
+  const NEGATIVE_STATUSES = ["Declined / Not Selected","Withdrawn"];
+  const PRIORITIES = ["High","Medium","Low"];
+  const CHANNELS = ["Email","Slack","LinkedIn","Phone call","In person","Video call","Other"];
+
+  const CADENCE = {
+    "Not Yet Started": { days: 14, reason: "This source hasn't been contacted yet, so there's no real \"follow-up\" to chase. A 2-week checkpoint is set instead, as a reminder to decide whether to pursue it." },
+    "Researching": { days: 14, reason: "This stage is self-directed evaluation, not outreach, so there's no one to chase. A 2-week checkpoint is set as a reminder to revisit this before any application deadline." },
+    "In Progress / Drafting": { days: 10, reason: "Materials are still being prepared on your side. A 10-day checkpoint is set to keep drafting on track — move it up if the deadline is sooner." },
+    "Submitted / Pending Review": { days: 7, reason: "Once an application is submitted or a pitch delivered, wait 5–7 business days before checking in. Sooner can read as impatient; much longer risks falling off their radar." },
+    "Diligence / Interviewing": { days: 4, reason: "During active diligence or interviews, you're staying responsive rather than waiting. Check in every 3–5 days if you're sending materials or a deadline they gave you has passed." },
+    "Secured / Awarded": { days: 60, reason: "This one has committed or been awarded — no chase needed. This date is just a placeholder reminder to send a regular investor/funder update." },
+    "Declined / Not Selected": { days: 42, reason: "After a decline, space any re-approach out 4–8 weeks and tie it to real news (new traction, a metric milestone, a notable hire) rather than just checking in — many grants and investors reconsider later rounds." },
+    "Withdrawn": { days: 180, reason: "You chose not to pursue this further, so no follow-up really applies. This date is a distant placeholder just so the field isn't left blank." }
+  };
+
+  let sources = [];
+  let target = 2000000;
+  let filter = "active";
+  let typeFilter = "all";
+  let loaded = false;
+  let commsDraft = [];
+  let expandedIds = new Set();
+  let guideOpen = false;
+  let currentUser = null;
+  let currentTeam = null;
+
+  function fmtMoney(amount, currency){
+    const n = Number(amount) || 0;
+    try{
+      return new Intl.NumberFormat(undefined, { style:'currency', currency: currency || 'USD', maximumFractionDigits: 0 }).format(n);
+    }catch(e){
+      return "$" + Math.round(n).toLocaleString();
+    }
+  }
+  function todayStr(){ return new Date().toISOString().slice(0,10); }
+  function daysUntil(dateStr){
+    if(!dateStr) return null;
+    const d = new Date(dateStr+"T00:00:00");
+    const t = new Date(todayStr()+"T00:00:00");
+    return Math.round((d-t)/86400000);
+  }
+  function relativeDate(dateStr){
+    if(!dateStr) return "";
+    const d = daysUntil(dateStr);
+    if(d===0) return "today";
+    if(d>0) return "in " + d + "d";
+    return Math.abs(d) + "d ago";
+  }
+  function addDays(days){
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0,10);
+  }
+  function uid(){ return 'src_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function icsDate(dateStr){ return (dateStr||'').replace(/-/g,''); }
+  function buildICS(src){
+    const start = icsDate(src.nextFollowUp);
+    const d = new Date(src.nextFollowUp+"T00:00:00");
+    d.setDate(d.getDate()+1);
+    const end = d.toISOString().slice(0,10).replace(/-/g,'');
+    const desc = ('Follow up with ' + (src.sourceName||'') + '. ' + (src.nextAction? 'Next action: '+src.nextAction+'. ' : '') + 'Why now: ' + ((CADENCE[src.status]||{}).reason||'')).replace(/\n/g,' ');
+    return [
+      'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Capital Tracker//EN','BEGIN:VEVENT',
+      'UID:'+src.id+'-'+start+'@capitaltracker',
+      'DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
+      'DTSTART;VALUE=DATE:'+start,
+      'DTEND;VALUE=DATE:'+end,
+      'SUMMARY:Follow up: '+(src.sourceName||'Funding source'),
+      'DESCRIPTION:'+desc,
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Follow-up reminder','TRIGGER:-PT0M','END:VALARM',
+      'END:VEVENT','END:VCALENDAR'
+    ].join('\r\n');
+  }
+  function downloadICS(src){
+    if(!src.nextFollowUp) return;
+    const blob = new Blob([buildICS(src)], { type:'text/calendar' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = (src.sourceName||'follow-up').replace(/[^a-z0-9]+/gi,'-') + '.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+  function mailtoReminder(src){
+    const reason = (CADENCE[src.status]||{}).reason || '';
+    const subject = encodeURIComponent('Follow up: ' + (src.sourceName||'funding source') + ' on ' + (src.nextFollowUp||''));
+    const body = encodeURIComponent(
+      'Reminder to follow up with ' + (src.sourceName||'') + ' on ' + (src.nextFollowUp||'') + '.\n\n' +
+      (src.nextAction ? 'Next action: ' + src.nextAction + '\n\n' : '') +
+      'Why this date: ' + reason
+    );
+    window.location.href = 'mailto:?subject=' + subject + '&body=' + body;
+  }
+  function escapeHtml(s){
+    return String(s==null? '' : s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function opts(list, selected){
+    return list.map(o=>`<option value="${escapeHtml(o)}" ${o===selected?'selected':''}>${escapeHtml(o)}</option>`).join('');
+  }
+
+  async function apiGet(key){
+    const res = await fetch('/api/state/' + key, { credentials: 'same-origin' });
+    if(!res.ok) throw new Error('failed to load ' + key);
+    const data = await res.json();
+    return data.value;
+  }
+  async function apiPut(key, value){
+    const res = await fetch('/api/state/' + key, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ value })
+    });
+    if(!res.ok) throw new Error('failed to save ' + key);
+    return res.json();
+  }
+
+  async function load(){
+    let raw = null;
+    try{ raw = await apiGet('sources'); }catch(e){ raw = null; }
+    sources = Array.isArray(raw) ? raw : [];
+    try{
+      const t = await apiGet('target');
+      target = (typeof t === 'number') ? t : 2000000;
+    }catch(e){ target = 2000000; }
+    loaded = true;
+    render();
+  }
+  async function saveSources(){
+    try{ await apiPut('sources', sources); }
+    catch(e){ console.error('save failed', e); }
+  }
+  async function saveTarget(){
+    try{ await apiPut('target', target); }
+    catch(e){ console.error('save failed', e); }
+  }
+
+  function computeStats(){
+    const secured = sources.filter(s=>s.status==="Secured / Awarded");
+    const pending = sources.filter(s=>s.status==="Submitted / Pending Review" || s.status==="Diligence / Interviewing");
+    const identified = sources.filter(s=>["Not Yet Started","Researching","In Progress / Drafting"].includes(s.status));
+    const securedTotal = secured.reduce((sum,s)=>sum+(Number(s.amount)||0),0);
+    const pendingTotal = pending.reduce((sum,s)=>sum+(Number(s.amount)||0),0);
+    const identifiedTotal = identified.reduce((sum,s)=>sum+(Number(s.amount)||0),0);
+    const active = sources.filter(s=>!NEGATIVE_STATUSES.includes(s.status) && s.status!=="Secured / Awarded");
+    const dueCount = active.filter(s=>s.nextFollowUp && daysUntil(s.nextFollowUp)<=0).length;
+    return { securedTotal, pendingTotal, identifiedTotal, dueCount, progressPct: target>0 ? securedTotal/target : 0, gap: Math.max(target-securedTotal,0) };
+  }
+
+  function renderHeader(){
+    document.getElementById('fr-header').innerHTML = `
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:6px; gap:16px; flex-wrap:wrap;">
+        <div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div class="serif" style="font-size:22px; font-weight:600; letter-spacing:0.2px;">Capital tracker</div>
+            <button id="fr-guide-btn" style="background:transparent; border:1px solid ${BORDER}; color:${ACCENT}; border-radius:20px; padding:3px 12px; font-size:12px;">${guideOpen? 'Hide guide' : 'Guide'}</button>
+          </div>
+          <div style="font-size:13px; color:${MUTED}; margin-top:2px;">${escapeHtml((currentTeam&&currentTeam.name)||'Your team')}'s shared tracker — dilutive and non-dilutive, all in one place</div>
+        </div>
+        <div style="text-align:right;">
+          <label style="font-size:11px; color:${MUTED}; display:block; margin-bottom:3px;">Raise target</label>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <span class="mono" style="font-size:13px; color:${MUTED};">$</span>
+            <input id="fr-target-input" type="number" value="${target}" style="width:130px; background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:5px 8px; font-size:13px;" class="mono" />
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <span style="font-size:12px; color:${MUTED};">Team invite code: <span class="mono" style="color:${ACCENT};">${escapeHtml((currentTeam&&currentTeam.inviteCode)||'')}</span></span>
+        <button id="fr-copy-invite-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:6px; padding:3px 10px; font-size:12px;">Copy</button>
+        <span style="font-size:12px; color:${MUTED}; margin-left:8px;">Signed in as ${escapeHtml((currentUser&&currentUser.name)||'')}</span>
+        <button id="fr-logout-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:6px; padding:3px 10px; font-size:12px;">Log out</button>
+      </div>
+      <div id="fr-guide-panel"></div>
+    `;
+    document.getElementById('fr-target-input').addEventListener('change', async (e)=>{
+      target = parseFloat(e.target.value) || 0;
+      await saveTarget();
+      render();
+    });
+    document.getElementById('fr-guide-btn').addEventListener('click', ()=>{
+      guideOpen = !guideOpen;
+      render();
+    });
+    document.getElementById('fr-copy-invite-btn').addEventListener('click', ()=>{
+      const code = (currentTeam&&currentTeam.inviteCode)||'';
+      if(!code) return;
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(code).catch(()=>{});
+      }
+      const btn = document.getElementById('fr-copy-invite-btn');
+      const original = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(()=>{ btn.textContent = original; }, 1500);
+    });
+    document.getElementById('fr-logout-btn').addEventListener('click', async ()=>{
+      try{ await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); }catch(e){}
+      currentUser = null;
+      currentTeam = null;
+      loaded = false;
+      showAuth();
+    });
+    if(guideOpen) renderGuide();
+  }
+
+  function guideRow(term, def){
+    return `<div style="margin-bottom:8px;"><span style="color:${TEXT}; font-weight:500;">${term}</span> — <span style="color:${MUTED};">${def}</span></div>`;
+  }
+
+  function renderGuide(){
+    const panel = document.getElementById('fr-guide-panel');
+    if(!panel) return;
+    panel.innerHTML = `
+      <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:18px 20px; margin-bottom:20px; font-size:13px; line-height:1.6;">
+        <div class="serif" style="font-size:15px; font-weight:600; margin-bottom:6px;">How this works</div>
+        <div style="color:${MUTED}; margin-bottom:16px;">
+          One row per potential capital source — VC, angel, grant, accelerator, competition, or anything else. Fill in what you know now and update it as things move. Click a source's row to expand it and see the full detail; click again to collapse it back to a quick summary.
+        </div>
+
+        <div class="serif" style="font-size:13.5px; font-weight:600; margin:14px 0 8px;">Field by field</div>
+        ${guideRow('Source name', 'Who or what the capital comes from — a fund name, a grant program, an individual angel.')}
+        ${guideRow('Source type', 'The category of source: Venture Capital, Angel Investor, Government Grant, Private Foundation Grant, Philanthropy / Donation, Corporate / Strategic VC, Accelerator / Incubator, Pitch Competition, Crowdfunding, Venture Debt, Friends & Family, or Other.')}
+        ${guideRow('Capital type', 'Whether the money is Non-Dilutive (grants, gifts — no equity given up), Dilutive (equity), Convertible (SAFE/Note), Debt, or Gift / Donation.')}
+        ${guideRow('Amount', 'Your best estimate of the check size or award amount, in whatever currency you set.')}
+        ${guideRow('Application deadline', 'The hard cutoff to apply or submit, if one exists — grants and competitions often have statutory deadlines.')}
+        ${guideRow('Decision / expected date', 'When you expect to hear back, if known.')}
+        ${guideRow('Status', 'Where this source is in the process — see the status list below.')}
+        ${guideRow('Priority', 'How much this source is worth your limited time right now: High (pursue actively), Medium (worth pursuing, not top of the list), or Low (long shot, revisit if time allows).')}
+        ${guideRow('Contact / program officer', 'The specific person you deal with, if you have a name.')}
+        ${guideRow('Connection / how found', 'How this source came onto your radar — a warm intro, a conference, a cold application — useful for remembering who to thank or loop in.')}
+        ${guideRow('Link / portal', 'Website, application portal, or reference URL.')}
+        ${guideRow('Next action', 'The single next thing you (or they) need to do to move this forward.')}
+        ${guideRow('Next follow-up', 'When you plan to check in next. This is required — if left blank it fills in automatically based on the status, using the reasoning behind the "?" icon.')}
+        ${guideRow('Communication log', 'A running record of every touchpoint — email, Slack, LinkedIn, phone call, in person, video call — so you can see when and how you last spoke.')}
+        ${guideRow('Materials shared', "Which version of your slide deck and data room this source has seen most recently, and when — so you know if they're looking at something stale.")}
+        ${guideRow('Notes', 'Anything else worth remembering — feedback given, terms discussed, red flags.')}
+
+        <div class="serif" style="font-size:13.5px; font-weight:600; margin:14px 0 8px;">Status definitions</div>
+        ${guideRow('Not Yet Started', 'Identified as a potential source, no action taken yet.')}
+        ${guideRow('Researching', 'Evaluating fit or eligibility before applying.')}
+        ${guideRow('In Progress / Drafting', 'Application or pitch materials underway.')}
+        ${guideRow('Submitted / Pending Review', 'Application submitted or pitch delivered, awaiting a decision.')}
+        ${guideRow('Diligence / Interviewing', 'In active back-and-forth — VC diligence, grant follow-up questions, interviews.')}
+        ${guideRow('Secured / Awarded', 'Committed capital, term sheet signed, grant awarded, or donation received.')}
+        ${guideRow('Declined / Not Selected', 'Did not move forward.')}
+        ${guideRow('Withdrawn', 'You chose not to pursue this further.')}
+
+        <div class="serif" style="font-size:13.5px; font-weight:600; margin:14px 0 8px;">Reminders</div>
+        <div style="color:${MUTED};">"Add to calendar" downloads a calendar event with a same-day alarm for the follow-up date. "Email reminder" opens a pre-filled draft in your mail app to send to yourself or a team member to flag this needs to be done.</div>
+
+        <div class="serif" style="font-size:13.5px; font-weight:600; margin:14px 0 8px;">Backing up your data</div>
+        <div style="color:${MUTED};">Everything is saved automatically to your team's shared database as you work — there's nothing you need to do to back it up. If you'd like an extra copy for your own records (or to move data between environments), use "Export" any time to download a backup file (JSON), and "Import" to load one back in. Use "Export to Excel" instead if you want a spreadsheet version of every source and its details — handy for sharing with people who don't have access to the tracker, or for your own analysis.</div>
+
+        <div class="serif" style="font-size:13.5px; font-weight:600; margin:14px 0 8px;">Already tracking sources somewhere else?</div>
+        <div style="color:${MUTED};">"Import from Excel" reads any .xlsx or .xls file and does its best to match your existing columns (investor name, amount, stage, etc.) to the right fields here — it recognizes lots of common column names and abbreviations automatically. Before anything is added, you'll see a preview showing exactly which of your columns were matched to which fields. Anything it couldn't confidently match gets a safe default and the original value is kept in that row's Notes so you can review and fix it. This adds to your existing sources rather than replacing them.</div>
+      </div>
+    `;
+  }
+
+  function renderStats(){
+    const s = computeStats();
+    const pct = Math.round(s.progressPct*100);
+    document.getElementById('fr-stats').innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px;">
+        <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:12px; color:${MUTED}; margin-bottom:6px;">Secured</div>
+          <div class="mono" style="font-size:20px; font-weight:600;">${fmtMoney(s.securedTotal)}</div>
+        </div>
+        <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:12px; color:${MUTED}; margin-bottom:6px;">Pending</div>
+          <div class="mono" style="font-size:20px; font-weight:600;">${fmtMoney(s.pendingTotal)}</div>
+        </div>
+        <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:12px; color:${MUTED}; margin-bottom:6px;">Identified / pipeline</div>
+          <div class="mono" style="font-size:20px; font-weight:600;">${fmtMoney(s.identifiedTotal)}</div>
+        </div>
+        <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:12px; color:${MUTED}; margin-bottom:6px;">Follow-ups due</div>
+          <div class="mono" style="font-size:20px; font-weight:600; color:${s.dueCount>0?DANGER:TEXT};">${s.dueCount}</div>
+        </div>
+      </div>
+      <div style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:${MUTED}; margin-bottom:6px;">
+          <span>Progress toward target</span>
+          <span>${pct}% secured · gap ${fmtMoney(s.gap)}</span>
+        </div>
+        <div style="height:8px; background:${SURFACE}; border:1px solid ${BORDER}; border-radius:5px; overflow:hidden;">
+          <div style="height:100%; width:${Math.min(pct,100)}%; background:${ACCENT};"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderToolbar(){
+    const filters = [
+      {key:'active', label:'Active'},
+      {key:'secured', label:'Secured'},
+      {key:'stalled', label:'Not moving forward'},
+      {key:'all', label:'All'}
+    ];
+    document.getElementById('fr-toolbar').innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${filters.map(f=>`
+            <button data-filter="${f.key}" style="
+              background:${filter===f.key? ACCENT+'22' : 'transparent'};
+              border:1px solid ${filter===f.key? ACCENT : BORDER};
+              color:${filter===f.key? ACCENT : MUTED};
+              border-radius:20px; padding:6px 14px; font-size:12.5px; font-weight:500;
+            ">${f.label}</button>
+          `).join('')}
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="fr-type-filter" style="background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:6px 8px; font-size:12.5px;">
+            <option value="all" ${typeFilter==='all'?'selected':''}>All source types</option>
+            ${opts(SOURCE_TYPES, typeFilter==='all'?null:typeFilter)}
+          </select>
+          <button id="fr-export-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:8px; padding:8px 14px; font-size:13px;">Export</button>
+          <button id="fr-export-excel-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:8px; padding:8px 14px; font-size:13px;">Export to Excel</button>
+          <button id="fr-import-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:8px; padding:8px 14px; font-size:13px;">Import</button>
+          <input id="fr-import-input" type="file" accept="application/json" style="display:none;" />
+          <button id="fr-import-excel-btn" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:8px; padding:8px 14px; font-size:13px;">Import from Excel</button>
+          <input id="fr-import-excel-input" type="file" accept=".xlsx,.xls" style="display:none;" />
+          <button id="fr-add-btn" style="background:${ACCENT}; color:#1A1405; border:none; border-radius:8px; padding:8px 16px; font-size:13px; font-weight:600;">+ Add source</button>
+        </div>
+      </div>
+    `;
+    document.querySelectorAll('#fr-toolbar [data-filter]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ filter = btn.getAttribute('data-filter'); render(); });
+    });
+    document.getElementById('fr-type-filter').addEventListener('change', (e)=>{ typeFilter = e.target.value; render(); });
+    document.getElementById('fr-add-btn').addEventListener('click', ()=> openModal(null));
+    document.getElementById('fr-export-btn').addEventListener('click', exportData);
+    document.getElementById('fr-export-excel-btn').addEventListener('click', exportExcel);
+    document.getElementById('fr-import-btn').addEventListener('click', ()=>{
+      document.getElementById('fr-import-input').click();
+    });
+    document.getElementById('fr-import-input').addEventListener('change', handleImportFile);
+    document.getElementById('fr-import-excel-btn').addEventListener('click', ()=>{
+      document.getElementById('fr-import-excel-input').click();
+    });
+    document.getElementById('fr-import-excel-input').addEventListener('change', handleImportExcelFile);
+  }
+
+  function exportExcel(){
+    if(typeof XLSX === 'undefined'){
+      window.alert('The Excel export library did not load. Check your internet connection and try again.');
+      return;
+    }
+    const rows = sources.map(src=>{
+      const commsText = (src.communications||[])
+        .slice()
+        .sort((a,b)=> new Date(a.date||0) - new Date(b.date||0))
+        .map(c=> `${c.date||''} - ${c.channel||''}${c.note? ': '+c.note : ''}`)
+        .join('\n');
+      return {
+        'Source Name': src.sourceName || '',
+        'Source Type': src.sourceType || '',
+        'Capital Type': src.capitalType || '',
+        'Amount': Number(src.amount) || 0,
+        'Currency': src.currency || 'USD',
+        'Application Deadline': src.applicationDeadline || '',
+        'Decision / Expected Date': src.decisionDate || '',
+        'Status': src.status || '',
+        'Priority': src.priority || '',
+        'Contact / Program Officer': src.contact || '',
+        'Connection / How Found': src.connection || '',
+        'Link / Portal': src.link || '',
+        'Next Action': src.nextAction || '',
+        'Next Follow-Up Date': src.nextFollowUp || '',
+        'Communication History': commsText,
+        'Last Contact Channel': (lastComm(src)||{}).channel || '',
+        'Last Contact Date': (lastComm(src)||{}).date || '',
+        'Deck Version Shared': src.deckVersion || '',
+        'Deck Shared Date': src.deckDate || '',
+        'Data Room Version Shared': src.dataRoomVersion || '',
+        'Data Room Shared Date': src.dataRoomDate || '',
+        'Notes': src.notes || ''
+      };
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+
+    // Reasonable column widths so the sheet is readable without manual resizing.
+    worksheet['!cols'] = [
+      { wch: 26 }, { wch: 20 }, { wch: 18 }, { wch: 12 }, { wch: 9 },
+      { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 9 }, { wch: 20 },
+      { wch: 18 }, { wch: 24 }, { wch: 28 }, { wch: 16 }, { wch: 40 },
+      { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 14 }, { wch: 20 },
+      { wch: 16 }, { wch: 30 }
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Capital Tracker');
+    XLSX.writeFile(workbook, 'capital-tracker-export-' + todayStr() + '.xlsx');
+  }
+
+  function exportData(){
+    const payload = JSON.stringify({ sources, target, exportedAt: new Date().toISOString() }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'capital-tracker-backup-' + todayStr() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleImportFile(e){
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev)=>{
+      try{
+        const parsed = JSON.parse(ev.target.result);
+        if(!parsed || !Array.isArray(parsed.sources)) throw new Error('Missing sources array');
+        const proceed = window.confirm('Import ' + parsed.sources.length + ' source(s)? This replaces everything currently in the tracker.');
+        if(!proceed) return;
+        sources = parsed.sources;
+        if(typeof parsed.target === 'number') target = parsed.target;
+        await saveSources();
+        await saveTarget();
+        render();
+      }catch(err){
+        window.alert("Could not read that file as a capital tracker backup. Make sure it's a JSON file exported from this tool.");
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- Import from an arbitrary Excel tracker ----------
+
+  const FIELD_ALIASES = {
+    sourceName: ['source name','investor name','investor','fund name','fund','company','company name','organization','name','vc name','vc'],
+    sourceType: ['source type','investor type','category','type'],
+    capitalType: ['capital type','funding type','instrument','security type'],
+    amount: ['amount','amount ($)','check size','ask amount','target amount','funding amount','ask','value','$ amount'],
+    currency: ['currency','ccy'],
+    applicationDeadline: ['application deadline','deadline','due date','apply by'],
+    decisionDate: ['decision date','decision / expected date','expected date','response date','expected decision'],
+    status: ['status','stage','pipeline stage'],
+    priority: ['priority'],
+    contact: ['contact','contact / program officer','contact name','program officer','poc','point of contact'],
+    connection: ['connection','how found','connection / how found','source of intro','referral','referred by'],
+    link: ['link','link / portal','website','url','portal'],
+    nextAction: ['next action','next step','todo','to do','action item'],
+    nextFollowUp: ['next follow-up date','next follow up date','follow up date','followup date','next followup'],
+    notes: ['notes','comments','description','additional notes']
+  };
+
+  function normalizeHeader(s){
+    return String(s||'').toLowerCase().replace(/[$()\/\-_.]/g,' ').replace(/\s+/g,' ').trim();
+  }
+
+  const SOURCE_TYPE_SYNONYMS = {
+    'vc':'Venture Capital', 'venture':'Venture Capital', 'angel':'Angel Investor',
+    'gov grant':'Government Grant', 'government':'Government Grant', 'foundation':'Private Foundation Grant',
+    'accelerator':'Accelerator / Incubator', 'incubator':'Accelerator / Incubator',
+    'corporate':'Corporate / Strategic VC', 'strategic':'Corporate / Strategic VC',
+    'competition':'Pitch Competition', 'crowdfunding':'Crowdfunding',
+    'friends and family':'Friends & Family', 'f&f':'Friends & Family'
+  };
+  const CAPITAL_TYPE_SYNONYMS = {
+    'equity':'Dilutive', 'safe':'Convertible (SAFE/Note)', 'note':'Convertible (SAFE/Note)',
+    'convertible note':'Convertible (SAFE/Note)', 'loan':'Debt', 'grant':'Non-Dilutive',
+    'gift':'Gift / Donation', 'donation':'Gift / Donation'
+  };
+
+  function mapHeadersToFields(headers){
+    const normalized = headers.map(h=>({ raw:h, norm:normalizeHeader(h) }));
+    const map = {};
+    Object.keys(FIELD_ALIASES).forEach(field=>{
+      let best = null;
+      FIELD_ALIASES[field].forEach(alias=>{
+        normalized.forEach(h=>{
+          if(h.norm === alias && !best){ best = h.raw; }
+        });
+      });
+      if(!best){
+        FIELD_ALIASES[field].forEach(alias=>{
+          normalized.forEach(h=>{
+            if(!best && (h.norm.includes(alias) || alias.includes(h.norm)) && h.norm.length>0){ best = h.raw; }
+          });
+        });
+      }
+      map[field] = best;
+    });
+    return map;
+  }
+
+  function excelValueToISODate(value){
+    if(value === null || value === undefined || value === '') return '';
+    if(value instanceof Date && !isNaN(value)){
+      return value.toISOString().slice(0,10);
+    }
+    const asDate = new Date(value);
+    if(!isNaN(asDate) && /\d{4}/.test(String(value))){
+      return asDate.toISOString().slice(0,10);
+    }
+    return '';
+  }
+
+  function parseAmountValue(value){
+    if(typeof value === 'number') return value;
+    const cleaned = String(value||'').replace(/[^0-9.\-]/g,'');
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function matchEnumValue(value, allowedList, synonyms){
+    const v = String(value||'').trim().toLowerCase();
+    if(!v) return null;
+    const exact = allowedList.find(opt=> opt.toLowerCase() === v);
+    if(exact) return exact;
+    if(synonyms && synonyms[v] && allowedList.includes(synonyms[v])) return synonyms[v];
+    // Guard against short strings (like "VC") coincidentally matching inside an unrelated option.
+    if(v.length < 4) return null;
+    const partial = allowedList.find(opt=> opt.toLowerCase().includes(v) || v.includes(opt.toLowerCase()));
+    return partial || null;
+  }
+
+  function buildImportFromRows(headers, jsonRows){
+    const fieldMap = mapHeadersToFields(headers);
+    const mapped = jsonRows.map(row=>{
+      const get = (field)=> fieldMap[field] ? row[fieldMap[field]] : '';
+      const reviewNotes = [];
+
+      let sourceType = matchEnumValue(get('sourceType'), SOURCE_TYPES, SOURCE_TYPE_SYNONYMS);
+      if(!sourceType && get('sourceType')){ reviewNotes.push(`Source Type='${get('sourceType')}'`); }
+      if(!sourceType) sourceType = 'Other';
+
+      let capitalType = matchEnumValue(get('capitalType'), CAPITAL_TYPES, CAPITAL_TYPE_SYNONYMS);
+      if(!capitalType && get('capitalType')){ reviewNotes.push(`Capital Type='${get('capitalType')}'`); capitalType = ''; }
+      if(!capitalType) capitalType = CAPITAL_TYPES[0];
+
+      let status = matchEnumValue(get('status'), STATUSES);
+      if(!status && get('status')){ reviewNotes.push(`Status='${get('status')}'`); }
+      if(!status) status = 'Not Yet Started';
+
+      let priority = matchEnumValue(get('priority'), PRIORITIES);
+      if(!priority) priority = 'Medium';
+
+      const nextFollowUp = excelValueToISODate(get('nextFollowUp')) || addDays((CADENCE[status]||{days:14}).days);
+
+      let notes = String(get('notes')||'').trim();
+      if(reviewNotes.length){
+        notes = (notes ? notes + ' ' : '') + `[Imported from Excel \u2014 please review: ${reviewNotes.join(', ')}]`;
+      }
+
+      return {
+        id: uid(),
+        sourceName: String(get('sourceName')||'').trim() || 'Imported source',
+        sourceType, capitalType,
+        amount: parseAmountValue(get('amount')),
+        currency: String(get('currency')||'USD').trim() || 'USD',
+        applicationDeadline: excelValueToISODate(get('applicationDeadline')),
+        decisionDate: excelValueToISODate(get('decisionDate')),
+        status, priority,
+        contact: String(get('contact')||'').trim(),
+        connection: String(get('connection')||'').trim(),
+        link: String(get('link')||'').trim(),
+        nextAction: String(get('nextAction')||'').trim(),
+        nextFollowUp,
+        communications: [],
+        deckVersion: '', deckDate: '', dataRoomVersion: '', dataRoomDate: '',
+        notes
+      };
+    });
+    return { fieldMap, mapped };
+  }
+
+  function handleImportExcelFile(e){
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    if(typeof XLSX === 'undefined'){
+      window.alert('The Excel import library did not load. Check your internet connection and try again.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      try{
+        const data = new Uint8Array(ev.target.result);
+        const workbook = XLSX.read(data, { type:'array', cellDates:true });
+        const firstSheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[firstSheetName];
+        const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval:'' });
+        if(!jsonRows.length){
+          window.alert('No rows were found on the first sheet of that file.');
+          return;
+        }
+        const headers = Object.keys(jsonRows[0]);
+        const { fieldMap, mapped } = buildImportFromRows(headers, jsonRows);
+        openImportPreview(firstSheetName, fieldMap, mapped);
+      }catch(err){
+        window.alert('Could not read that file. Make sure it\u2019s a valid .xlsx or .xls file.');
+      }
+      e.target.value = '';
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  const FIELD_LABELS = {
+    sourceName:'Source Name', sourceType:'Source Type', capitalType:'Capital Type', amount:'Amount',
+    currency:'Currency', applicationDeadline:'Application Deadline', decisionDate:'Decision / Expected Date',
+    status:'Status', priority:'Priority', contact:'Contact / Program Officer', connection:'Connection / How Found',
+    link:'Link / Portal', nextAction:'Next Action', nextFollowUp:'Next Follow-Up Date', notes:'Notes'
+  };
+
+  function openImportPreview(sheetName, fieldMap, mapped){
+    const modalRoot = document.getElementById('fr-modal-root');
+    const mappedRows = Object.entries(fieldMap).map(([field, header])=>`
+      <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid ${BORDER}; font-size:12.5px;">
+        <span style="color:${MUTED};">${FIELD_LABELS[field]}</span>
+        <span style="color:${header? TEXT : DANGER};">${header ? '\u2190 \u201c'+escapeHtml(header)+'\u201d' : 'not found (will use a default)'}</span>
+      </div>
+    `).join('');
+
+    modalRoot.innerHTML = `
+      <div id="fr-overlay" style="position:absolute; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:flex-start; justify-content:center; padding:20px; border-radius:14px; z-index:10;">
+        <div style="background:${SURFACE2}; border:1px solid ${BORDER}; border-radius:12px; padding:20px; width:100%; max-width:480px; max-height:85vh; overflow-y:auto;">
+          <div class="serif" style="font-size:16px; font-weight:600; margin-bottom:6px;">Import preview</div>
+          <div style="font-size:12.5px; color:${MUTED}; margin-bottom:14px;">Found <strong style="color:${TEXT};">${mapped.length}</strong> row${mapped.length===1?'':'s'} on the "${escapeHtml(sheetName)}" sheet. Here's how columns were matched:</div>
+          <div style="margin-bottom:14px;">${mappedRows}</div>
+          <div style="font-size:12px; color:${MUTED}; margin-bottom:16px;">Fields marked "not found" get a safe default (e.g. Status \u2192 "Not Yet Started") and the original value \u2014 if any \u2014 is preserved in that row's Notes for you to review. This adds to your existing sources; nothing currently in the tracker will be removed.</div>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button id="fr-import-preview-cancel" style="background:transparent; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px 16px; font-size:13px;">Cancel</button>
+            <button id="fr-import-preview-confirm" style="background:${ACCENT}; border:none; color:#1A1405; border-radius:6px; padding:8px 16px; font-size:13px; font-weight:600;">Import ${mapped.length} source${mapped.length===1?'':'s'}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('fr-import-preview-cancel').addEventListener('click', ()=>{ modalRoot.innerHTML = ''; });
+    document.getElementById('fr-overlay').addEventListener('click', (e)=>{ if(e.target.id==='fr-overlay') modalRoot.innerHTML = ''; });
+    document.getElementById('fr-import-preview-confirm').addEventListener('click', async ()=>{
+      sources = sources.concat(mapped);
+      await saveSources();
+      modalRoot.innerHTML = '';
+      render();
+    });
+  }
+
+  function pipelineDots(src){
+    if(NEGATIVE_STATUSES.includes(src.status)){
+      const label = src.status === "Withdrawn" ? "Withdrawn" : "Declined";
+      return `<span style="font-size:11px; background:${DANGER}22; color:${DANGER}; padding:3px 10px; border-radius:10px;">${label}</span>`;
+    }
+    const idx = PIPELINE_STATUSES.indexOf(src.status);
+    let dots = '';
+    for(let i=0;i<PIPELINE_STATUSES.length;i++){
+      const filled = i<=idx;
+      const color = filled ? (i===5 ? SAGE : ACCENT) : BORDER;
+      dots += `<div title="${PIPELINE_STATUSES[i]}" style="width:9px; height:9px; border-radius:50%; background:${color}; flex-shrink:0;"></div>`;
+      if(i<PIPELINE_STATUSES.length-1){
+        dots += `<div style="flex:1; height:1px; background:${i<idx? ACCENT : BORDER}; min-width:5px;"></div>`;
+      }
+    }
+    return `<div style="display:flex; align-items:center; width:100%;">${dots}</div>`;
+  }
+
+  function priorityTag(p){
+    const colorMap = { High: DANGER, Medium: ACCENT, Low: MUTED };
+    const c = colorMap[p] || MUTED;
+    return p ? `<span style="font-size:11px; border:1px solid ${c}; color:${c}; padding:2px 8px; border-radius:10px;">Priority: ${p}</span>` : '';
+  }
+
+  function lastComm(src){
+    if(!src.communications || src.communications.length===0) return null;
+    const sorted = src.communications.slice().sort((a,b)=> new Date(b.date||0) - new Date(a.date||0));
+    return sorted[0];
+  }
+
+  function renderList(){
+    let items = sources.slice();
+    if(filter==='active') items = items.filter(s=>!NEGATIVE_STATUSES.includes(s.status) && s.status!=="Secured / Awarded");
+    if(filter==='secured') items = items.filter(s=>s.status==="Secured / Awarded");
+    if(filter==='stalled') items = items.filter(s=>NEGATIVE_STATUSES.includes(s.status));
+    if(typeFilter!=='all') items = items.filter(s=>s.sourceType===typeFilter);
+
+    items.sort((a,b)=>{
+      const da = a.nextFollowUp ? new Date(a.nextFollowUp) : new Date('9999-12-31');
+      const db = b.nextFollowUp ? new Date(b.nextFollowUp) : new Date('9999-12-31');
+      return da - db;
+    });
+
+    const listEl = document.getElementById('fr-list');
+    if(items.length===0){
+      listEl.innerHTML = `
+        <div style="text-align:center; padding:48px 20px; color:${MUTED}; border:1px dashed ${BORDER}; border-radius:10px;">
+          <div style="font-size:14px; margin-bottom:6px;">No sources here yet.</div>
+          <div style="font-size:12.5px;">Add a VC, grant, angel, or any other capital source to start tracking it.</div>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = items.map(src=>{
+      const overdue = !NEGATIVE_STATUSES.includes(src.status) && src.status!=="Secured / Awarded" && src.nextFollowUp && daysUntil(src.nextFollowUp)<=0;
+      const dueColor = overdue ? DANGER : MUTED;
+      let dueLabel = "No follow-up set";
+      if(src.nextFollowUp){
+        const d = daysUntil(src.nextFollowUp);
+        dueLabel = d===0 ? "Due today" : (d<0 ? Math.abs(d)+"d overdue" : "In "+d+"d");
+      }
+      const lc = lastComm(src);
+      const materialsBits = [];
+      if(src.deckVersion || src.deckDate) materialsBits.push(`Deck ${escapeHtml(src.deckVersion||'')}${src.deckDate? ' · '+src.deckDate : ''}`);
+      if(src.dataRoomVersion || src.dataRoomDate) materialsBits.push(`Data room ${escapeHtml(src.dataRoomVersion||'')}${src.dataRoomDate? ' · '+src.dataRoomDate : ''}`);
+      const isOpen = expandedIds.has(src.id);
+
+      return `
+        <div style="background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; margin-bottom:10px; overflow:hidden;">
+          <div data-toggle="${src.id}" style="padding:14px 16px; cursor:pointer; display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-size:11px; color:${MUTED}; display:inline-block; width:10px;">${isOpen?'▾':'▸'}</span>
+                <span class="serif" style="font-size:15px; font-weight:600;">${escapeHtml(src.sourceName||'Unnamed source')}</span>
+                <span style="font-size:11px; color:${MUTED}; border:1px solid ${BORDER}; padding:2px 8px; border-radius:10px;">${escapeHtml(src.sourceType||'—')}</span>
+                ${priorityTag(src.priority)}
+              </div>
+              <div style="margin:10px 0 2px; margin-left:18px;">
+                ${pipelineDots(src)}
+                <div style="font-size:11px; color:${MUTED}; margin-top:5px;">${escapeHtml(src.status||'')}</div>
+              </div>
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <div class="mono" style="font-size:15px; font-weight:600;">${fmtMoney(src.amount, src.currency)}</div>
+              <div style="display:flex; align-items:center; gap:5px; justify-content:flex-end; margin-top:2px;">
+                <span style="font-size:11.5px; color:${dueColor};">${dueLabel}</span>
+                <button data-why="${src.id}" aria-label="Why this date" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:50%; width:16px; height:16px; font-size:10px; line-height:1; padding:0;">?</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="fr-why-${src.id}" style="display:none; font-size:12px; color:${MUTED}; line-height:1.5; margin:0 16px 12px; background:${SURFACE2}; border:1px solid ${BORDER}; border-radius:6px; padding:10px;">${escapeHtml((CADENCE[src.status]||{}).reason||'')}</div>
+
+          <div style="display:${isOpen?'block':'none'}; padding:0 16px 14px; border-top:1px solid ${BORDER}; padding-top:12px;">
+            <div style="font-size:12px; color:${MUTED};">
+              ${escapeHtml(src.capitalType||'')}${src.contact? ' · '+escapeHtml(src.contact) : ''}${src.connection? ' · via '+escapeHtml(src.connection) : ''}
+            </div>
+
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:${MUTED};">
+              ${src.applicationDeadline ? `<div>Deadline: ${src.applicationDeadline}</div>` : ''}
+              ${src.decisionDate ? `<div>Decision: ${src.decisionDate}</div>` : ''}
+            </div>
+
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:6px; font-size:12px; color:${MUTED};">
+              <div>Last contact: ${lc ? escapeHtml(lc.channel)+' · '+relativeDate(lc.date) : '—'}</div>
+              ${materialsBits.length ? `<div>${materialsBits.join(' · ')}</div>` : ''}
+            </div>
+
+            ${src.nextAction ? `<div style="font-size:12.5px; color:${TEXT}; margin-top:10px;"><span style="color:${MUTED};">Next action:</span> ${escapeHtml(src.nextAction)}</div>` : ''}
+            ${src.notes ? `<div style="font-size:12.5px; color:${MUTED}; margin-top:6px; line-height:1.4;">${escapeHtml(src.notes)}</div>` : ''}
+
+            <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+              <button data-edit="${src.id}" style="background:transparent; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:5px 12px; font-size:12px;">Edit</button>
+              <button data-del="${src.id}" style="background:transparent; border:1px solid ${BORDER}; color:${DANGER}; border-radius:6px; padding:5px 12px; font-size:12px;">Delete</button>
+              <button data-remind-cal="${src.id}" style="background:transparent; border:1px solid ${BORDER}; color:${ACCENT}; border-radius:6px; padding:5px 12px; font-size:12px;">Add to calendar</button>
+              <button data-remind-mail="${src.id}" style="background:transparent; border:1px solid ${BORDER}; color:${ACCENT}; border-radius:6px; padding:5px 12px; font-size:12px;">Email reminder</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-toggle]').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const id = el.getAttribute('data-toggle');
+        if(expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id);
+        renderList();
+      });
+    });
+
+    listEl.querySelectorAll('[data-edit]').forEach(btn=>{
+      btn.addEventListener('click', ()=> openModal(btn.getAttribute('data-edit')));
+    });
+    listEl.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        sources = sources.filter(s=>s.id!==btn.getAttribute('data-del'));
+        await saveSources();
+        render();
+      });
+    });
+    listEl.querySelectorAll('[data-why]').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const panel = document.getElementById('fr-why-'+btn.getAttribute('data-why'));
+        if(panel) panel.style.display = panel.style.display==='none' ? 'block' : 'none';
+      });
+    });
+    listEl.querySelectorAll('[data-remind-cal]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const src = sources.find(s=>s.id===btn.getAttribute('data-remind-cal'));
+        if(src) downloadICS(src);
+      });
+    });
+    listEl.querySelectorAll('[data-remind-mail]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const src = sources.find(s=>s.id===btn.getAttribute('data-remind-mail'));
+        if(src) mailtoReminder(src);
+      });
+    });
+  }
+
+  function field(label, id, value, type, placeholder){
+    return `
+      <div>
+        <label style="font-size:12px; color:${MUTED}; display:block; margin-bottom:4px;">${label}</label>
+        <input id="${id}" type="${type}" value="${value!=null? escapeHtml(value) : ''}" placeholder="${placeholder||''}" style="width:100%; background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px; font-size:13px;" />
+      </div>
+    `;
+  }
+  function selectField(label, id, list, selected){
+    return `
+      <div>
+        <label style="font-size:12px; color:${MUTED}; display:block; margin-bottom:4px;">${label}</label>
+        <select id="${id}" style="width:100%; background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px; font-size:13px;">
+          ${opts(list, selected)}
+        </select>
+      </div>
+    `;
+  }
+
+  function renderCommsList(){
+    const container = document.getElementById('fr-comms-list');
+    if(!container) return;
+    if(commsDraft.length===0){
+      container.innerHTML = `<div style="font-size:12px; color:${MUTED}; padding:6px 0;">No contact logged yet.</div>`;
+      return;
+    }
+    const sorted = commsDraft.map((c,i)=>({...c, _i:i})).sort((a,b)=> new Date(b.date||0)-new Date(a.date||0));
+    container.innerHTML = sorted.map(c=>`
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid ${BORDER}; font-size:12.5px;">
+        <div><span style="color:${ACCENT};">${escapeHtml(c.channel)}</span> · ${escapeHtml(c.date||'')} ${c.note? '— '+escapeHtml(c.note) : ''}</div>
+        <button data-rm-comm="${c._i}" style="background:transparent; border:none; color:${MUTED}; font-size:14px; padding:0 4px;">&times;</button>
+      </div>
+    `).join('');
+    container.querySelectorAll('[data-rm-comm]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        commsDraft.splice(parseInt(btn.getAttribute('data-rm-comm'),10),1);
+        renderCommsList();
+      });
+    });
+  }
+
+  function openModal(id){
+    const src = id ? sources.find(s=>s.id===id) : {
+      id: uid(), sourceName:'', sourceType:SOURCE_TYPES[0], capitalType:CAPITAL_TYPES[0], amount:'', currency:'USD',
+      applicationDeadline:'', decisionDate:'', status:STATUSES[0], priority:'Medium', contact:'', connection:'', link:'',
+      nextAction:'', notes:'', nextFollowUp:'', communications:[], deckVersion:'', deckDate:'', dataRoomVersion:'', dataRoomDate:''
+    };
+    commsDraft = JSON.parse(JSON.stringify(src.communications||[]));
+
+    const modalRoot = document.getElementById('fr-modal-root');
+    modalRoot.innerHTML = `
+      <div id="fr-overlay" style="position:absolute; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:flex-start; justify-content:center; padding:20px; border-radius:14px; z-index:10;">
+        <div style="background:${SURFACE2}; border:1px solid ${BORDER}; border-radius:12px; padding:20px; width:100%; max-width:520px; max-height:85vh; overflow-y:auto;">
+          <div class="serif" style="font-size:16px; font-weight:600; margin-bottom:16px;">${id? 'Edit source' : 'Add source'}</div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            ${field('Source name', 'fr-name', src.sourceName, 'text', 'Lowercarbon Capital')}
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              ${selectField('Source type', 'fr-type', SOURCE_TYPES, src.sourceType)}
+              ${selectField('Capital type', 'fr-capital', CAPITAL_TYPES, src.capitalType)}
+            </div>
+            <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px;">
+              ${field('Amount ($)', 'fr-amount', src.amount, 'number', '250000')}
+              ${field('Currency', 'fr-currency', src.currency||'USD', 'text', 'USD')}
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              ${field('Application deadline', 'fr-deadline', src.applicationDeadline, 'date', '')}
+              ${field('Decision / expected date', 'fr-decision', src.decisionDate, 'date', '')}
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              ${selectField('Status', 'fr-status', STATUSES, src.status)}
+              ${selectField('Priority', 'fr-priority', PRIORITIES, src.priority)}
+            </div>
+            ${field('Contact / program officer', 'fr-contact', src.contact, 'text', 'optional')}
+            ${field('Connection / how found', 'fr-connection', src.connection, 'text', 'optional')}
+            ${field('Link / portal', 'fr-link', src.link, 'text', 'https://')}
+            ${field('Next action', 'fr-nextaction', src.nextAction, 'text', 'e.g. Find warm intro via portfolio founder')}
+
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+                <label style="font-size:12px; color:${MUTED};">Next follow-up <span style="color:${DANGER};">*</span></label>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" id="fr-suggest-btn" style="background:transparent; border:1px solid ${BORDER}; color:${ACCENT}; border-radius:6px; padding:3px 9px; font-size:11px;">Suggest date</button>
+                  <button type="button" id="fr-why-btn" aria-label="Why this date" style="background:transparent; border:1px solid ${BORDER}; color:${MUTED}; border-radius:50%; width:20px; height:20px; font-size:11px; line-height:1; padding:0;">?</button>
+                </div>
+              </div>
+              <input id="fr-followup" type="date" value="${src.nextFollowUp||''}" style="width:100%; background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px; font-size:13px;" />
+              <div style="font-size:11px; color:${MUTED}; margin-top:4px;">Left blank, this fills in automatically based on the status above when you save.</div>
+              <div id="fr-why-text" style="display:none; font-size:12px; color:${MUTED}; line-height:1.5; margin-top:8px; background:${SURFACE}; border:1px solid ${BORDER}; border-radius:6px; padding:10px;"></div>
+            </div>
+
+            <div style="border-top:1px solid ${BORDER}; padding-top:12px; margin-top:4px;">
+              <label style="font-size:12px; color:${MUTED}; display:block; margin-bottom:8px;">Communication log</label>
+              <div id="fr-comms-list" style="margin-bottom:8px;"></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1.4fr auto; gap:6px;">
+                <select id="fr-comm-channel" style="background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:6px; font-size:12px;">
+                  ${opts(CHANNELS)}
+                </select>
+                <input id="fr-comm-date" type="date" value="${todayStr()}" style="background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:6px; font-size:12px;" />
+                <input id="fr-comm-note" type="text" placeholder="optional note" style="background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:6px; font-size:12px;" />
+                <button type="button" id="fr-comm-add" style="background:transparent; border:1px solid ${ACCENT}; color:${ACCENT}; border-radius:6px; padding:6px 10px; font-size:12px;">Add</button>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid ${BORDER}; padding-top:12px; margin-top:4px;">
+              <label style="font-size:12px; color:${MUTED}; display:block; margin-bottom:8px;">Materials shared (most recent)</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                ${field('Slide deck version / label', 'fr-deck-version', src.deckVersion, 'text', 'v4 — Series Seed')}
+                ${field('Deck shared on', 'fr-deck-date', src.deckDate, 'date', '')}
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                ${field('Data room version / label', 'fr-dataroom-version', src.dataRoomVersion, 'text', 'v2 — July refresh')}
+                ${field('Data room shared on', 'fr-dataroom-date', src.dataRoomDate, 'date', '')}
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size:12px; color:${MUTED}; display:block; margin-bottom:4px;">Notes</label>
+              <textarea id="fr-notes" rows="3" style="width:100%; background:${SURFACE}; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px; resize:vertical; font-size:13px;">${escapeHtml(src.notes||'')}</textarea>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:18px;">
+            <button id="fr-cancel" style="background:transparent; border:1px solid ${BORDER}; color:${TEXT}; border-radius:6px; padding:8px 16px; font-size:13px;">Cancel</button>
+            <button id="fr-save" style="background:${ACCENT}; border:none; color:#1A1405; border-radius:6px; padding:8px 16px; font-size:13px; font-weight:600;">Save</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    renderCommsList();
+
+    document.getElementById('fr-comm-add').addEventListener('click', ()=>{
+      const channel = document.getElementById('fr-comm-channel').value;
+      const date = document.getElementById('fr-comm-date').value || todayStr();
+      const note = document.getElementById('fr-comm-note').value.trim();
+      commsDraft.push({ channel, date, note });
+      document.getElementById('fr-comm-note').value = '';
+      renderCommsList();
+    });
+
+    document.getElementById('fr-cancel').addEventListener('click', closeModal);
+    document.getElementById('fr-overlay').addEventListener('click', (e)=>{ if(e.target.id==='fr-overlay') closeModal(); });
+
+    function currentCadence(){
+      const status = document.getElementById('fr-status').value;
+      return CADENCE[status] || { days:null, reason:"No specific guidance for this status." };
+    }
+    function refreshWhyText(){
+      const whyEl = document.getElementById('fr-why-text');
+      if(whyEl.style.display==='none') return;
+      whyEl.textContent = currentCadence().reason;
+    }
+    document.getElementById('fr-suggest-btn').addEventListener('click', ()=>{
+      const c = currentCadence();
+      document.getElementById('fr-followup').value = addDays(c.days);
+      refreshWhyText();
+    });
+    document.getElementById('fr-why-btn').addEventListener('click', ()=>{
+      const whyEl = document.getElementById('fr-why-text');
+      const showing = whyEl.style.display!=='none';
+      whyEl.style.display = showing ? 'none' : 'block';
+      if(!showing) refreshWhyText();
+    });
+    document.getElementById('fr-status').addEventListener('change', refreshWhyText);
+
+    document.getElementById('fr-save').addEventListener('click', async ()=>{
+      const status = document.getElementById('fr-status').value;
+      let nextFollowUp = document.getElementById('fr-followup').value;
+      if(!nextFollowUp){
+        const c = CADENCE[status] || { days: 30 };
+        nextFollowUp = addDays(c.days);
+      }
+      const data = {
+        id: src.id,
+        sourceName: document.getElementById('fr-name').value.trim(),
+        sourceType: document.getElementById('fr-type').value,
+        capitalType: document.getElementById('fr-capital').value,
+        amount: parseFloat(document.getElementById('fr-amount').value) || 0,
+        currency: document.getElementById('fr-currency').value.trim() || 'USD',
+        applicationDeadline: document.getElementById('fr-deadline').value,
+        decisionDate: document.getElementById('fr-decision').value,
+        status: status,
+        priority: document.getElementById('fr-priority').value,
+        contact: document.getElementById('fr-contact').value.trim(),
+        connection: document.getElementById('fr-connection').value.trim(),
+        link: document.getElementById('fr-link').value.trim(),
+        nextAction: document.getElementById('fr-nextaction').value.trim(),
+        nextFollowUp: nextFollowUp,
+        communications: commsDraft,
+        deckVersion: document.getElementById('fr-deck-version').value.trim(),
+        deckDate: document.getElementById('fr-deck-date').value,
+        dataRoomVersion: document.getElementById('fr-dataroom-version').value.trim(),
+        dataRoomDate: document.getElementById('fr-dataroom-date').value,
+        notes: document.getElementById('fr-notes').value.trim()
+      };
+      if(!data.sourceName){ document.getElementById('fr-name').style.borderColor = DANGER; return; }
+      const idx = sources.findIndex(s=>s.id===data.id);
+      if(idx>=0) sources[idx]=data; else sources.push(data);
+      await saveSources();
+      closeModal();
+      render();
+    });
+  }
+
+  function closeModal(){ document.getElementById('fr-modal-root').innerHTML=''; }
+
+  function render(){
+    if(!loaded) return;
+    ROOT.style.position = 'relative';
+    renderHeader();
+    renderStats();
+    renderToolbar();
+    renderList();
+  }
+
+  async function checkAuthAndInit(){
+    try{
+      const res = await fetch('/api/me', { credentials: 'same-origin' });
+      if(res.ok){
+        const data = await res.json();
+        currentUser = data.user;
+        currentTeam = data.team;
+        showApp();
+        load();
+      } else {
+        showAuth();
+      }
+    }catch(e){
+      showAuth();
+    }
+  }
+
+  function showApp(){
+    document.getElementById('auth-screen').style.display = 'none';
+    ROOT.style.display = 'block';
+  }
+  function showAuth(){
+    document.getElementById('auth-screen').style.display = 'block';
+    ROOT.style.display = 'none';
+  }
+
+  function showAuthTab(tab){
+    const forms = { login: 'login-form', create: 'create-team-form', join: 'join-team-form' };
+    const tabs = { login: 'tab-login', create: 'tab-create', join: 'tab-join' };
+    Object.keys(forms).forEach(k=>{
+      document.getElementById(forms[k]).style.display = (k===tab) ? 'block' : 'none';
+      const t = document.getElementById(tabs[k]);
+      if(k===tab){
+        t.style.background = SURFACE; t.style.border = '1px solid ' + ACCENT; t.style.color = ACCENT;
+      } else {
+        t.style.background = 'transparent'; t.style.border = '1px solid ' + BORDER; t.style.color = MUTED;
+      }
+    });
+    document.getElementById('team-created-banner').style.display = 'none';
+  }
+
+  function wireAuthForms(){
+    document.getElementById('tab-login').addEventListener('click', ()=> showAuthTab('login'));
+    document.getElementById('tab-create').addEventListener('click', ()=> showAuthTab('create'));
+    document.getElementById('tab-join').addEventListener('click', ()=> showAuthTab('join'));
+
+    const loginForm = document.getElementById('login-form');
+    const loginError = document.getElementById('login-error');
+    loginForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      loginError.style.display = 'none';
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      try{
+        const res = await fetch('/api/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if(!res.ok){ loginError.textContent = data.error || 'Could not sign in.'; loginError.style.display = 'block'; return; }
+        currentUser = data.user;
+        currentTeam = data.team;
+        showApp();
+        load();
+      }catch(err){
+        loginError.textContent = 'Could not reach the server. Try again.';
+        loginError.style.display = 'block';
+      }
+    });
+
+    const createForm = document.getElementById('create-team-form');
+    const createError = document.getElementById('create-team-error');
+    createForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      createError.style.display = 'none';
+      const teamName = document.getElementById('create-team-name').value.trim();
+      const name = document.getElementById('create-name').value.trim();
+      const email = document.getElementById('create-email').value.trim();
+      const password = document.getElementById('create-password').value;
+      const accessCode = document.getElementById('create-access-code').value.trim();
+      try{
+        const res = await fetch('/api/register/create-team', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+          body: JSON.stringify({ teamName, name, email, password, accessCode })
+        });
+        const data = await res.json();
+        if(!res.ok){ createError.textContent = data.error || 'Could not create your team.'; createError.style.display = 'block'; return; }
+        currentUser = data.user;
+        currentTeam = data.team;
+        const banner = document.getElementById('team-created-banner');
+        document.getElementById('team-created-code').textContent = data.team.inviteCode;
+        banner.style.display = 'block';
+        setTimeout(()=>{ showApp(); load(); }, 3500);
+      }catch(err){
+        createError.textContent = 'Could not reach the server. Try again.';
+        createError.style.display = 'block';
+      }
+    });
+
+    const joinForm = document.getElementById('join-team-form');
+    const joinError = document.getElementById('join-team-error');
+    joinForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      joinError.style.display = 'none';
+      const teamInviteCode = document.getElementById('join-invite-code').value.trim();
+      const name = document.getElementById('join-name').value.trim();
+      const email = document.getElementById('join-email').value.trim();
+      const password = document.getElementById('join-password').value;
+      try{
+        const res = await fetch('/api/register/join-team', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+          body: JSON.stringify({ teamInviteCode, name, email, password })
+        });
+        const data = await res.json();
+        if(!res.ok){ joinError.textContent = data.error || 'Could not join that team.'; joinError.style.display = 'block'; return; }
+        currentUser = data.user;
+        currentTeam = data.team;
+        showApp();
+        load();
+      }catch(err){
+        joinError.textContent = 'Could not reach the server. Try again.';
+        joinError.style.display = 'block';
+      }
+    });
+  }
+
+  wireAuthForms();
+  checkAuthAndInit();
+})();
+
+
+</script>
+</body>
+</html>
+!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Capital tracker</title>
 <style>
   html, body { margin:0; padding:0; background:#0B0F12; }
   body { padding:24px; }
